@@ -1,67 +1,80 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>G0329 - Shadow Ops</title>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G0329 - Guard Pattern</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="game-wrapper">
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">G0329 // SECURITY PROTOCOL</p>
-        <h1>GUARD PATTERN <span>SHADOW OPS</span></h1>
-        <p>2D STEALTH MISSION // VERSION 4.0</p>
-      </div>
-      <div class="status"><span class="live-dot"></span><span id="securityStatus">READY</span></div>
-    </header>
+    <main class="game-shell">
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-mark">G</div>
+                <div>
+                    <h1>GUARD PATTERN</h1>
+                    <p>G0329 // STEALTH PROTOCOL</p>
+                </div>
+            </div>
+            <div class="system-status">
+                <span class="status-dot"></span>
+                SYSTEM ONLINE
+            </div>
+        </header>
 
-    <section class="hud">
-      <div class="hud-item"><span>LEVEL</span><strong id="level">1</strong></div>
-      <div class="hud-item"><span>SCORE</span><strong id="score">0</strong></div>
-      <div class="hud-item"><span>TIME LEFT</span><strong id="timer">60</strong></div>
-      <div class="hud-item"><span>MISSION</span><strong id="missionStatus">READY</strong></div>
-    </section>
+        <section class="hud">
+            <div class="mission-name">
+                <small>ACTIVE MISSION</small>
+                <strong id="levelTag">LEVEL 1 - TRAINING ROOM</strong>
+            </div>
+            <div class="stats">
+                <div><small>SCORE</small><strong id="score">0000</strong></div>
+                <div><small>TIMER</small><strong id="timer">00:00</strong></div>
+                <div><small>DETECTION</small><strong id="detectionText">LOW</strong></div>
+            </div>
+        </section>
 
-    <section class="game-container">
-      <canvas id="gameCanvas" width="800" height="500" aria-label="Guard Pattern stealth game"></canvas>
-      <div class="game-overlay" id="gameOverlay">
-        <div class="overlay-content">
-          <p class="small-title">G0329 // SHADOW OPS</p>
-          <h2 id="overlayTitle">GUARD PATTERN</h2>
-          <p id="overlayText">Study each guard's repeating patrol route and pause points. Use cover, avoid timed laser barriers, collect the cyan keycard, then reach the unlocked exit. Complete all five levels.</p>
-          <button id="overlayBtn">START MISSION</button>
-        </div>
-      </div>
-    </section>
+        <section class="game-area">
+            <canvas id="gameCanvas" width="900" height="560"></canvas>
 
-    <section class="legend">
-      <span><i class="player-dot"></i> PLAYER</span>
-      <span><i class="guard-dot"></i> GUARD</span>
-      <span><i class="exit-dot"></i> EXIT</span>
-      <span><i class="vision-dot"></i> VISION</span>
-      <span><i class="camera-dot"></i> CAMERA</span>
-      <span><i class="cover-dot"></i> COVER</span>
-      <span><i class="keycard-dot"></i> KEYCARD</span>
-      <span><i class="laser-dot"></i> LASER</span>
-    </section>
+            <div class="overlay" id="overlay">
+                <div class="overlay-card">
+                    <div class="classified">G0329 // STEALTH TRAINING</div>
+                    <div class="target-icon">⌖</div>
+                    <h2 id="overlayTitle">GUARD PATTERN</h2>
+                    <p id="overlayDescription">
+                        Study the guard's patrol route. Wait until the guard turns away,
+                        then move carefully to the exit.
+                    </p>
+                    <button id="startButton">START MISSION</button>
+                    <button id="restartButton" class="secondary hidden">PLAY AGAIN</button>
+                    <div class="hint">WASD / ARROWS: MOVE &nbsp; | &nbsp; C: CROUCH &nbsp; | &nbsp; P: PAUSE</div>
+                </div>
+            </div>
+        </section>
 
-    <section class="controls">
-      <div class="mission-info">
-        <h3>MISSION CONTROL</h3>
-        <p id="message">Press START GAME when you are ready.</p>
-        <p class="instructions">Move: W A S D / Arrow Keys &nbsp; | &nbsp; Run: Shift &nbsp; | &nbsp; Crouch: C &nbsp; | &nbsp; Pause: P / Space</p>
-      </div>
-      <div class="buttons">
-        <button id="startBtn">START GAME</button>
-        <button id="pauseBtn" class="secondary" disabled>PAUSE</button>
-        <button id="soundBtn" class="secondary">SOUND: ON</button>
-        <button id="restartBtn" class="secondary">RESTART</button>
-      </div>
-    </section>
-    <footer><span>G0329 // GUARD PATTERN CORE</span><span>SHADOW OPS</span><span>VERSION 4.0</span></footer>
-  </main>
-  <script src="game.js"></script>
+        <section class="bottom-panel">
+            <div class="objective">
+                <span class="objective-symbol">◎</span>
+                <div>
+                    <small>OBJECTIVE</small>
+                    <strong id="objective">Study the patrol and reach the exit.</strong>
+                </div>
+            </div>
+            <div class="controls">
+                <span><kbd>W A S D</kbd> MOVE</span>
+                <span><kbd>C</kbd> CROUCH</span>
+                <span><kbd>P</kbd> PAUSE</span>
+            </div>
+        </section>
+
+        <footer>
+            <span>G0329 // GUARD PATTERN</span>
+            <span>2D STEALTH SIMULATION</span>
+        </footer>
+    </main>
+
+    <script src="game.js"></script>
 </body>
 </html>
