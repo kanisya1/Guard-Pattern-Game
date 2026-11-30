@@ -1,1399 +1,888 @@
 
+"use strict";
+
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const $ = id => document.getElementById(id);
+const overlay = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayDescription = document.getElementById("overlayDescription");
+const startButton = document.getElementById("startButton");
+const restartButton = document.getElementById("restartButton");
 
-const levelText = $("level");
-const scoreText = $("score");
-const timerText = $("timer");
-const statusText = $("securityStatus");
-const missionStatus = $("missionStatus");
-const message = $("message");
+const scoreText = document.getElementById("score");
+const timerText = document.getElementById("timer");
+const levelTag = document.getElementById("levelTag");
+const detectionText = document.getElementById("detectionText");
+const objectiveText = document.getElementById("objective");
 
-const startBtn = $("startBtn");
-const pauseBtn = $("pauseBtn");
-const soundBtn = $("soundBtn");
-const restartBtn = $("restartBtn");
-const overlay = $("gameOverlay");
-const overlayBtn = $("overlayBtn");
-const overlayTitle = $("overlayTitle");
-const overlayText = $("overlayText");
-
-const W = canvas.width;
-const H = canvas.height;
-
-const exit = { x: 738, y: 25, width: 38, height: 48 };
-
-let player;
-let guards = [];
-let cameras = [];
-let walls = [];
-let covers = [];
-let keycard = null;
-let hasKeycard = false;
-let lasers = [];
-let detectionMeter = 0;
-let detectionCount = 0;
-let levelStartTime = 0;
-let totalDetections = 0;
-
-let level = 1;
-let score = 0;
-let time = 60;
-
-let running = false;
-let paused = false;
-let gameOver = false;
-let gameWon = false;
-
-let lastTime = 0;
-let animationId = null;
-let timerInterval = null;
-let soundOn = true;
-let audioContext = null;
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
 
 const keys = {};
 
-const LEVELS = [
-    {
-        time: 60,
+let gameState = "menu";
+let level = 1;
+let score = 0;
+let elapsed = 0;
+let countdown = 75;
+let detection = 0;
+let lastTime = 0;
+let player;
+let guards = [];
+let walls = [];
+let covers = [];
+let exitDoor;
+let movingWall;
+let message = "";
+let messageTime = 0;
+
+const levelData = {
+    1: {
+        title: "LEVEL 1 - TRAINING ROOM",
+        player: { x: 75, y: 470 },
+        exit: { x: 820, y: 65, w: 48, h: 72 },
         walls: [
-            {x:170,y:75,width:20,height:265},
-            {x:400,y:0,width:20,height:220},
-            {x:610,y:230,width:20,height:245}
+            [0, 0, 900, 18],
+            [0, 542, 900, 18],
+            [0, 0, 18, 560],
+            [882, 0, 18, 560],
+            [190, 90, 22, 250],
+            [190, 340, 200, 22],
+            [390, 90, 22, 160],
+            [610, 180, 22, 280]
         ],
         covers: [
-            {x:265,y:355,width:75,height:24},
-            {x:485,y:85,width:70,height:24}
+            [85, 190, 65, 48],
+            [280, 425, 75, 45],
+            [460, 100, 70, 45],
+            [690, 400, 65, 45]
         ],
         guards: [
             {
-                x:300,y:180,
-                route:[
-                    {x:240,y:180,pause:0.65},
-                    {x:550,y:180,pause:1},
-                    {x:550,y:300,pause:0.65},
-                    {x:240,y:300,pause:1}
+                route: [
+                    [300, 130],
+                    [520, 130],
+                    [520, 300],
+                    [300, 300]
                 ],
-                speed:90
+                speed: 48,
+                pause: 1
             }
         ],
-        cameras:[
-            {x:395,y:28,angle:Math.PI/2,range:155,sweep:0.45,speed:0.7}
-        ]
+        timeLimit: null
     },
-    {
-        time:55,
-        walls:[
-            {x:160,y:65,width:20,height:250},
-            {x:390,y:0,width:20,height:200},
-            {x:600,y:250,width:20,height:220}
+
+    2: {
+        title: "LEVEL 2 - SHIFTING SECTOR",
+        player: { x: 65, y: 470 },
+        exit: { x: 820, y: 65, w: 48, h: 72 },
+        walls: [
+            [0, 0, 900, 18],
+            [0, 542, 900, 18],
+            [0, 0, 18, 560],
+            [882, 0, 18, 560],
+            [160, 80, 22, 280],
+            [160, 360, 210, 22],
+            [370, 80, 22, 180],
+            [570, 180, 22, 290],
+            [730, 250, 150, 22]
         ],
-        covers:[
-            {x:250,y:270,width:90,height:18},
-            {x:475,y:390,width:75,height:24}
+        covers: [
+            [70, 180, 65, 45],
+            [270, 430, 70, 45],
+            [440, 95, 70, 45],
+            [660, 420, 65, 45]
         ],
-        guards:[
+        guards: [
             {
-                x:280,y:150,
-                route:[
-                    {x:230,y:150,pause:0.6},
-                    {x:540,y:150,pause:0.9},
-                    {x:540,y:220,pause:0.6},
-                    {x:230,y:220,pause:0.9}
+                route: [
+                    [240, 120],
+                    [480, 120],
+                    [480, 300],
+                    [240, 300]
                 ],
-                speed:112
+                speed: 58,
+                pause: 0.7
             },
             {
-                x:480,y:350,
-                route:[
-                    {x:300,y:350,pause:0.8},
-                    {x:620,y:350,pause:1.1}
+                route: [
+                    [630, 100],
+                    [810, 100],
+                    [810, 210],
+                    [630, 210]
                 ],
-                speed:95
+                speed: 52,
+                pause: 0.8
             }
         ],
-        cameras:[
-            {x:390,y:25,angle:Math.PI/2,range:175,sweep:0.55,speed:0.9}
-        ]
-    },
-    {
-        time:52,
-        walls:[
-            {x:210,y:0,width:18,height:300},
-            {x:430,y:200,width:18,height:300},
-            {x:635,y:0,width:18,height:290}
-        ],
-        covers:[
-            {x:90,y:235,width:90,height:22},
-            {x:300,y:365,width:85,height:22},
-            {x:520,y:95,width:70,height:22}
-        ],
-        guards:[
-            {
-                x:300,y:110,
-                route:[
-                    {x:245,y:110,pause:0.5},
-                    {x:570,y:110,pause:0.8},
-                    {x:570,y:165,pause:0.5},
-                    {x:245,y:165,pause:0.8}
-                ],
-                speed:120
-            },
-            {
-                x:510,y:390,
-                route:[
-                    {x:250,y:390,pause:0.7},
-                    {x:600,y:390,pause:1}
-                ],
-                speed:105
-            }
-        ],
-        cameras:[
-            {x:225,y:25,angle:Math.PI/2,range:170,sweep:0.6,speed:1},
-            {x:650,y:460,angle:-Math.PI/2,range:150,sweep:0.5,speed:0.8}
-        ]
-    },
-    {
-        time:48,
-        walls:[
-            {x:145,y:100,width:20,height:320},
-            {x:345,y:0,width:20,height:260},
-            {x:545,y:240,width:20,height:260}
-        ],
-        covers:[
-            {x:205,y:345,width:85,height:22},
-            {x:405,y:105,width:85,height:22},
-            {x:650,y:350,width:55,height:22}
-        ],
-        guards:[
-            {
-                x:235,y:175,
-                route:[
-                    {x:180,y:175,pause:0.5},
-                    {x:500,y:175,pause:0.8},
-                    {x:500,y:220,pause:0.5},
-                    {x:180,y:220,pause:0.8}
-                ],
-                speed:130
-            },
-            {
-                x:430,y:390,
-                route:[
-                    {x:250,y:390,pause:0.7},
-                    {x:650,y:390,pause:0.9}
-                ],
-                speed:118
-            },
-            {
-                x:600,y:125,
-                route:[
-                    {x:570,y:125,pause:0.5},
-                    {x:700,y:125,pause:0.9}
-                ],
-                speed:95
-            }
-        ],
-        cameras:[
-            {x:345,y:25,angle:Math.PI/2,range:185,sweep:0.65,speed:1.1},
-            {x:545,y:475,angle:-Math.PI/2,range:165,sweep:0.55,speed:1}
-        ]
-    },
-    {
-        time:45,
-        walls:[
-            {x:175,y:0,width:18,height:250},
-            {x:365,y:250,width:18,height:250},
-            {x:555,y:0,width:18,height:250}
-        ],
-        covers:[
-            {x:80,y:320,width:80,height:22},
-            {x:250,y:120,width:75,height:22},
-            {x:445,y:365,width:80,height:22},
-            {x:650,y:280,width:55,height:22}
-        ],
-        guards:[
-            {
-                x:230,y:80,
-                route:[
-                    {x:205,y:80,pause:0.45},
-                    {x:330,y:80,pause:0.75},
-                    {x:330,y:160,pause:0.45},
-                    {x:205,y:160,pause:0.75}
-                ],
-                speed:138
-            },
-            {
-                x:420,y:320,
-                route:[
-                    {x:395,y:320,pause:0.5},
-                    {x:530,y:320,pause:0.8},
-                    {x:530,y:430,pause:0.5},
-                    {x:395,y:430,pause:0.8}
-                ],
-                speed:132
-            },
-            {
-                x:610,y:100,
-                route:[
-                    {x:585,y:100,pause:0.5},
-                    {x:730,y:100,pause:0.8}
-                ],
-                speed:125
-            }
-        ],
-        cameras:[
-            {x:175,y:25,angle:Math.PI/2,range:185,sweep:0.7,speed:1.25},
-            {x:555,y:475,angle:-Math.PI/2,range:185,sweep:0.7,speed:1.2},
-            {x:785,y:250,angle:Math.PI,range:145,sweep:0.55,speed:0.9}
-        ]
+        timeLimit: 75
     }
-];
+};
 
-// SOUND
-
-function playTone(freq=440,duration=0.08,type="sine") {
-    if (!soundOn) return;
-
-    try {
-        audioContext ||= new (
-            window.AudioContext ||
-            window.webkitAudioContext
-        )();
-
-        if (audioContext.state === "suspended") {
-            audioContext.resume();
-        }
-
-        const osc = audioContext.createOscillator();
-        const gain = audioContext.createGain();
-
-        osc.type = type;
-        osc.frequency.value = freq;
-
-        gain.gain.setValueAtTime(
-            0.07,
-            audioContext.currentTime
-        );
-
-        gain.gain.exponentialRampToValueAtTime(
-            0.001,
-            audioContext.currentTime + duration
-        );
-
-        osc.connect(gain);
-        gain.connect(audioContext.destination);
-
-        osc.start();
-        osc.stop(audioContext.currentTime + duration);
-    } catch (error) {
-        console.warn("Sound unavailable:", error);
-    }
-}
-
-// PLAYER AND LEVEL SETUP
-
-function makePlayer() {
-    player = {
-        x:40,
-        y:420,
-        width:22,
-        height:26,
-        speed:185,
-        direction:"up",
-        animation:0,
-        crouching:false,
-        running:false
-    };
-}
-
-function makeGuard(data) {
+function makeRect(data) {
     return {
-        x:data.x,
-        y:data.y,
-        width:25,
-        height:29,
-        route:data.route.map(point => ({...point})),
-        waypoint:0,
-        speed:data.speed,
-        direction:1,
-        pause:0,
-        animation:0,
-        alert:0
+        x: data[0],
+        y: data[1],
+        w: data[2],
+        h: data[3]
     };
 }
 
-function setupLevel() {
-    makePlayer();
+function loadLevel(number) {
+    const data = levelData[number];
 
-    const data = LEVELS[level-1];
+    level = number;
+    elapsed = 0;
+    countdown = data.timeLimit || 0;
+    detection = 0;
 
-    time = data.time;
+    player = {
+        x: data.player.x,
+        y: data.player.y,
+        radius: 11,
+        angle: -Math.PI / 2,
+        crouching: false
+    };
 
-    walls = data.walls.map(w => ({...w}));
-    covers = data.covers.map(c => ({...c}));
-    guards = data.guards.map(makeGuard);
+    walls = data.walls.map(makeRect);
+    covers = data.covers.map(makeRect);
+    exitDoor = { ...data.exit };
 
-    cameras = data.cameras.map(c => ({
-        ...c,
-        baseAngle:c.angle,
-        phase:0
+    guards = data.guards.map(item => ({
+        route: item.route.map(point => ({
+            x: point[0],
+            y: point[1]
+        })),
+        x: item.route[0][0],
+        y: item.route[0][1],
+        target: 1,
+        speed: item.speed,
+        pause: item.pause,
+        pauseLeft: 0,
+        angle: 0
     }));
 
-    // Each level has a keycard and a timed laser barrier.
-    hasKeycard = false;
-    const cardSpots = [
-        {x:700,y:420}, {x:700,y:80}, {x:700,y:420},
-        {x:700,y:80}, {x:700,y:420}
-    ];
-    keycard = { ...cardSpots[level-1], width:18, height:22 };
-    const laserSpots = [
-        {x1:300,y1:70,x2:300,y2:210,period:4.2,offset:0},
-        {x1:500,y1:250,x2:500,y2:385,period:3.8,offset:0.8},
-        {x1:300,y1:220,x2:300,y2:345,period:4.5,offset:1.2},
-        {x1:700,y1:180,x2:700,y2:315,period:3.6,offset:0.4},
-        {x1:450,y1:100,x2:450,y2:230,period:3.4,offset:1.0}
-    ];
-    lasers = [{ ...laserSpots[level-1], phase:0, active:true }];
-    detectionMeter = 0;
-    detectionCount = 0;
-    levelStartTime = time;
+    movingWall = number === 2
+        ? {
+            x: 430,
+            y: 330,
+            w: 110,
+            h: 18,
+            active: true,
+            clock: 0,
+            interval: 4
+        }
+        : null;
+
+    levelTag.textContent = data.title;
+    objectiveText.textContent = number === 1
+        ? "Observe the guard. Cross when the guard turns away."
+        : "Watch the moving wall, avoid guards and reach the exit before time runs out.";
 
     updateHUD();
-    drawGame();
 }
 
-// DRAWING
+function resetGame() {
+    score = 0;
+    loadLevel(1);
 
-function drawFloor() {
-    ctx.fillStyle = "#26353a";
-    ctx.fillRect(0,0,W,H);
+    gameState = "menu";
+    overlayTitle.textContent = "GUARD PATTERN";
+    overlayDescription.textContent =
+        "Study patrol routes and cross when guards turn away. Learn the guard pattern before moving.";
+    startButton.classList.remove("hidden");
+    restartButton.classList.add("hidden");
+    overlay.classList.remove("hidden");
+}
 
-    for (let y=0;y<H;y+=40) {
-        for (let x=0;x<W;x+=40) {
-            ctx.fillStyle =
-                ((x/40+y/40)%2===0)
-                ? "#34454a"
-                : "#304147";
+function startGame() {
+    if (!["menu", "won", "lost"].includes(gameState)) return;
 
-            ctx.fillRect(x,y,40,40);
+    score = 0;
+    loadLevel(1);
+    gameState = "playing";
+    overlay.classList.add("hidden");
+    lastTime = performance.now();
+}
 
-            ctx.strokeStyle = "#506065";
-            ctx.lineWidth = 0.6;
-            ctx.strokeRect(x,y,40,40);
+function finishGame(won, text) {
+    if (gameState !== "playing") return;
+
+    gameState = won ? "won" : "lost";
+    overlay.classList.remove("hidden");
+    startButton.classList.add("hidden");
+    restartButton.classList.remove("hidden");
+
+    overlayTitle.textContent = won ? "MISSION COMPLETE" : "MISSION FAILED";
+    overlayDescription.textContent = text;
+}
+
+function completeLevel() {
+    if (level === 1) {
+        score += 500;
+        loadLevel(2);
+        showMessage("LEVEL 2: SHIFTING SECTOR");
+        return;
+    }
+
+    score += 1000;
+    finishGame(
+        true,
+        "You completed both levels. You successfully studied the patrol routes, crossed when the guards turned away and reached the exit."
+    );
+}
+
+function updateHUD() {
+    scoreText.textContent = String(score).padStart(4, "0");
+
+    const shownTime = level === 2
+        ? Math.max(0, Math.ceil(countdown))
+        : Math.floor(elapsed);
+
+    const minutes = Math.floor(shownTime / 60);
+    const seconds = shownTime % 60;
+
+    timerText.textContent =
+        String(minutes).padStart(2, "0") + ":" +
+        String(seconds).padStart(2, "0");
+
+    detectionText.textContent =
+        detection < 30 ? "LOW" :
+        detection < 70 ? "WATCH" : "HIGH";
+}
+
+function showMessage(text) {
+    message = text;
+    messageTime = 2;
+}
+
+function circleRectCollision(cx, cy, radius, r) {
+    const nearestX = Math.max(r.x, Math.min(cx, r.x + r.w));
+    const nearestY = Math.max(r.y, Math.min(cy, r.y + r.h));
+    const dx = cx - nearestX;
+    const dy = cy - nearestY;
+
+    return dx * dx + dy * dy < radius * radius;
+}
+
+function isBlocked(x, y, radius) {
+    if (walls.some(w => circleRectCollision(x, y, radius, w))) {
+        return true;
+    }
+
+    if (movingWall && movingWall.active &&
+        circleRectCollision(x, y, radius, movingWall)) {
+        return true;
+    }
+
+    return false;
+}
+
+function movePlayer(dx, dy, dt) {
+    const speed = player.crouching ? 85 : 145;
+    const moveX = dx * speed * dt;
+    const moveY = dy * speed * dt;
+
+    if (!isBlocked(player.x + moveX, player.y, player.radius)) {
+        player.x += moveX;
+    }
+
+    if (!isBlocked(player.x, player.y + moveY, player.radius)) {
+        player.y += moveY;
+    }
+}
+
+function updatePlayer(dt) {
+    let dx = 0;
+    let dy = 0;
+
+    if (keys.w || keys.arrowup) dy--;
+    if (keys.s || keys.arrowdown) dy++;
+    if (keys.a || keys.arrowleft) dx--;
+    if (keys.d || keys.arrowright) dx++;
+
+    player.crouching = !!keys.c;
+
+    if (dx !== 0 || dy !== 0) {
+        const length = Math.hypot(dx, dy);
+        dx /= length;
+        dy /= length;
+
+        player.angle = Math.atan2(dy, dx);
+        movePlayer(dx, dy, dt);
+    }
+
+    player.x = Math.max(30, Math.min(WIDTH - 30, player.x));
+    player.y = Math.max(30, Math.min(HEIGHT - 30, player.y));
+
+    checkGuardContact();
+    checkExit();
+}
+
+function hasLineOfSight(guard) {
+    const dx = player.x - guard.x;
+    const dy = player.y - guard.y;
+    const distance = Math.hypot(dx, dy);
+    const range = player.crouching ? 95 : 185;
+
+    if (distance > range) return false;
+
+    const targetAngle = Math.atan2(dy, dx);
+    const difference = Math.atan2(
+        Math.sin(targetAngle - guard.angle),
+        Math.cos(targetAngle - guard.angle)
+    );
+
+    if (Math.abs(difference) > 0.58) return false;
+
+    const steps = Math.ceil(distance / 7);
+
+    for (let i = 1; i < steps; i++) {
+        const x = guard.x + dx * i / steps;
+        const y = guard.y + dy * i / steps;
+
+        const blockedByWall = walls.some(w =>
+            x > w.x && x < w.x + w.w &&
+            y > w.y && y < w.y + w.h
+        );
+
+        const blockedByCover = covers.some(c =>
+            x > c.x && x < c.x + c.w &&
+            y > c.y && y < c.y + c.h
+        );
+
+        const blockedByMovingWall = movingWall &&
+            movingWall.active &&
+            x > movingWall.x && x < movingWall.x + movingWall.w &&
+            y > movingWall.y && y < movingWall.y + movingWall.h;
+
+        if (blockedByWall || blockedByCover || blockedByMovingWall) {
+            return false;
         }
     }
 
-    const glow = ctx.createRadialGradient(
-        400,240,30,
-        400,240,500
-    );
-
-    glow.addColorStop(0,"rgba(180,210,190,0.08)");
-    glow.addColorStop(1,"rgba(0,0,0,0.48)");
-
-    ctx.fillStyle = glow;
-    ctx.fillRect(0,0,W,H);
+    return true;
 }
 
-function drawLights() {
-    for (let x=100;x<W;x+=200) {
-        const gradient = ctx.createRadialGradient(
-            x,25,5,x,25,90
-        );
+function updateGuards(dt) {
+    for (const guard of guards) {
+        if (guard.pauseLeft > 0) {
+            guard.pauseLeft -= dt;
+        } else {
+            const target = guard.route[guard.target];
+            const dx = target.x - guard.x;
+            const dy = target.y - guard.y;
+            const distance = Math.hypot(dx, dy);
 
-        gradient.addColorStop(
-            0,
-            "rgba(255,240,180,0.13)"
-        );
+            if (distance < 3) {
+                guard.target = (guard.target + 1) % guard.route.length;
+                guard.pauseLeft = guard.pause;
+            } else {
+                const step = Math.min(distance, guard.speed * dt);
+                guard.x += dx / distance * step;
+                guard.y += dy / distance * step;
+                guard.angle = Math.atan2(dy, dx);
+            }
+        }
 
-        gradient.addColorStop(
-            1,
-            "rgba(255,240,180,0)"
-        );
+        if (hasLineOfSight(guard)) {
+            detection = Math.min(100, detection + 38 * dt);
+        } else {
+            detection = Math.max(0, detection - 20 * dt);
+        }
 
-        ctx.fillStyle = gradient;
-        ctx.fillRect(x-90,0,180,150);
-
-        ctx.fillStyle = "#fff0b5";
-        ctx.fillRect(x-12,9,24,3);
+        if (detection >= 100) {
+            finishGame(false, "The guard detected you. Study the patrol pattern and try crossing when the guard turns away.");
+            return;
+        }
     }
 }
 
-function drawWalls() {
-    walls.forEach(w => {
-        ctx.fillStyle = "#151f27";
-        ctx.fillRect(w.x,w.y,w.width,w.height);
-
-        ctx.fillStyle = "#56656c";
-        ctx.fillRect(w.x,w.y,4,w.height);
-
-        ctx.fillStyle = "#0b1319";
-        ctx.fillRect(
-            w.x+w.width-4,
-            w.y,
-            4,
-            w.height
+function checkGuardContact() {
+    for (const guard of guards) {
+        const distance = Math.hypot(
+            player.x - guard.x,
+            player.y - guard.y
         );
 
-        ctx.strokeStyle = "#77858b";
-        ctx.strokeRect(w.x,w.y,w.width,w.height);
-    });
+        if (distance < player.radius + 12) {
+            finishGame(false, "You came too close to a guard. Observe the patrol route and try again.");
+            return;
+        }
+    }
+}
 
-    covers.forEach(c => {
-        ctx.fillStyle = "#765536";
-        ctx.fillRect(c.x,c.y,c.width,c.height);
+function updateMovingWall(dt) {
+    if (!movingWall) return;
 
-        ctx.fillStyle = "#bd925d";
-        ctx.fillRect(c.x,c.y,c.width,4);
+    movingWall.clock += dt;
 
-        ctx.strokeStyle = "#d2aa75";
-        ctx.strokeRect(c.x,c.y,c.width,c.height);
-    });
+    if (movingWall.clock >= movingWall.interval) {
+        movingWall.clock = 0;
+
+        const nextState = !movingWall.active;
+
+        if (nextState && circleRectCollision(
+            player.x,
+            player.y,
+            player.radius,
+            movingWall
+        )) {
+            return;
+        }
+
+        movingWall.active = nextState;
+        showMessage(
+            movingWall.active
+                ? "STAGE GEOMETRY: BARRIER ACTIVE"
+                : "STAGE GEOMETRY: BARRIER MOVED"
+        );
+    }
+}
+
+function checkExit() {
+    const inside =
+        player.x + player.radius > exitDoor.x &&
+        player.x - player.radius < exitDoor.x + exitDoor.w &&
+        player.y + player.radius > exitDoor.y &&
+        player.y - player.radius < exitDoor.y + exitDoor.h;
+
+    if (inside) {
+        completeLevel();
+    }
+}
+
+function update(dt) {
+    if (gameState !== "playing") return;
+
+    elapsed += dt;
+
+    if (level === 2) {
+        countdown -= dt;
+
+        if (countdown <= 0) {
+            countdown = 0;
+            updateHUD();
+            finishGame(false, "Time is up. Level 2 requires you to study the patrols and shifting stage geometry while managing the countdown.");
+            return;
+        }
+
+        updateMovingWall(dt);
+    }
+
+    updatePlayer(dt);
+
+    if (gameState !== "playing") return;
+
+    updateGuards(dt);
+
+    if (messageTime > 0) messageTime -= dt;
+
+    updateHUD();
+}
+
+// ---------------- DRAWING ----------------
+
+function drawFloor() {
+    ctx.fillStyle = "#30393c";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const size = 40;
+
+    for (let y = 0; y < HEIGHT; y += size) {
+        for (let x = 0; x < WIDTH; x += size) {
+            ctx.fillStyle =
+                ((x / size + y / size) % 2 === 0)
+                    ? "#384144"
+                    : "#323b3e";
+
+            ctx.fillRect(x, y, size, size);
+
+            ctx.strokeStyle = "#414b4e";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x, y, size, size);
+        }
+    }
+
+    // Floor markings
+    ctx.strokeStyle = "#77796c";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 10]);
+
+    ctx.beginPath();
+    ctx.moveTo(30, 280);
+    ctx.lineTo(870, 280);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+}
+
+function drawWall(w) {
+    ctx.fillStyle = "#151c20";
+    ctx.fillRect(w.x + 5, w.y + 6, w.w, w.h);
+
+    const gradient = ctx.createLinearGradient(
+        w.x, w.y, w.x, w.y + w.h
+    );
+
+    gradient.addColorStop(0, "#879297");
+    gradient.addColorStop(0.25, "#58666d");
+    gradient.addColorStop(1, "#303b40");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+
+    ctx.strokeStyle = "#a9b3b4";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(w.x, w.y, w.w, w.h);
+
+    ctx.strokeStyle = "#273238";
+    ctx.lineWidth = 2;
+
+    if (w.w > w.h) {
+        for (let x = w.x + 12; x < w.x + w.w; x += 25) {
+            ctx.beginPath();
+            ctx.moveTo(x, w.y + 3);
+            ctx.lineTo(x, w.y + w.h - 3);
+            ctx.stroke();
+        }
+    } else {
+        for (let y = w.y + 12; y < w.y + w.h; y += 25) {
+            ctx.beginPath();
+            ctx.moveTo(w.x + 3, y);
+            ctx.lineTo(w.x + w.w - 3, y);
+            ctx.stroke();
+        }
+    }
+}
+
+function drawCover(c) {
+    ctx.fillStyle = "#171d1d";
+    ctx.fillRect(c.x + 5, c.y + 6, c.w, c.h);
+
+    const gradient = ctx.createLinearGradient(
+        c.x, c.y, c.x, c.y + c.h
+    );
+
+    gradient.addColorStop(0, "#9b835e");
+    gradient.addColorStop(1, "#51483b");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+
+    ctx.strokeStyle = "#c1a67c";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(c.x, c.y, c.w, c.h);
+
+    ctx.fillStyle = "#464337";
+    ctx.fillRect(c.x + 8, c.y + 8, c.w - 16, c.h - 16);
+
+    ctx.strokeStyle = "#a99169";
+    ctx.strokeRect(c.x + 8, c.y + 8, c.w - 16, c.h - 16);
+}
+
+function drawMovingWall() {
+    if (!movingWall || !movingWall.active) return;
+
+    drawWall(movingWall);
+
+    ctx.fillStyle = "#e4bb72";
+    ctx.font = "bold 9px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(
+        "MOVING BARRIER",
+        movingWall.x + movingWall.w / 2,
+        movingWall.y - 8
+    );
 }
 
 function drawExit() {
-    ctx.save();
-
-    // Large glowing marker so the exit is easy to find.
-    ctx.shadowColor = "#00ff99";
-    ctx.shadowBlur = 25;
-    ctx.fillStyle = hasKeycard ? "#063d2b" : "#4a171b";
-    ctx.fillRect(exit.x - 8, exit.y - 8, exit.width + 16, exit.height + 16);
-
-    // Exit gate: green when unlocked, red while the keycard is missing.
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = hasKeycard ? "#00c878" : "#a83232";
-    ctx.fillRect(exit.x, exit.y, exit.width, exit.height);
-
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#ffffff";
-    ctx.strokeRect(exit.x, exit.y, exit.width, exit.height);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 11px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText(
-        hasKeycard ? "EXIT" : "LOCKED",
-        exit.x + exit.width / 2,
-        exit.y + exit.height + 14
+    ctx.fillStyle = "#11191b";
+    ctx.fillRect(
+        exitDoor.x - 5,
+        exitDoor.y - 5,
+        exitDoor.w + 10,
+        exitDoor.h + 10
     );
 
-    ctx.fillStyle = "#00ff99";
-    ctx.font = "bold 22px Arial";
-    ctx.fillText("▼", exit.x + exit.width / 2, exit.y - 12);
+    ctx.fillStyle = "#344c43";
+    ctx.fillRect(
+        exitDoor.x,
+        exitDoor.y,
+        exitDoor.w,
+        exitDoor.h
+    );
 
-    ctx.restore();
+    ctx.strokeStyle = "#9bc18d";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(
+        exitDoor.x,
+        exitDoor.y,
+        exitDoor.w,
+        exitDoor.h
+    );
+
+    ctx.fillStyle = "#b7d49d";
+    ctx.fillRect(
+        exitDoor.x + 8,
+        exitDoor.y + 10,
+        exitDoor.w - 16,
+        5
+    );
+
+    ctx.fillStyle = "#d7e1d1";
+    ctx.font = "bold 10px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(
+        "EXIT",
+        exitDoor.x + exitDoor.w / 2,
+        exitDoor.y + exitDoor.h + 16
+    );
 }
 
-function drawKeycard() {
-    if (hasKeycard || !keycard) return;
-    ctx.save();
-    ctx.shadowColor = "#43e8ff";
-    ctx.shadowBlur = 16;
-    ctx.fillStyle = "#36dff2";
-    ctx.fillRect(keycard.x,keycard.y,keycard.width,keycard.height);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#07313b";
-    ctx.fillRect(keycard.x+4,keycard.y+5,10,3);
-    ctx.fillRect(keycard.x+4,keycard.y+12,7,3);
-    ctx.restore();
-}
-
-function drawLasers() {
-    lasers.forEach(laser => {
-        ctx.save();
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = laser.active ? "rgba(255,55,65,0.95)" : "rgba(80,220,160,0.28)";
-        ctx.shadowColor = laser.active ? "#ff2638" : "#50e0a0";
-        ctx.shadowBlur = laser.active ? 13 : 3;
-        ctx.beginPath();
-        ctx.moveTo(laser.x1,laser.y1);
-        ctx.lineTo(laser.x2,laser.y2);
-        ctx.stroke();
-        ctx.restore();
-    });
-}
-
-function drawMiniMap() {
-    const mx= W-142, my=H-105, mw=130, mh=94;
-    ctx.save();
-    ctx.fillStyle="rgba(5,13,20,0.86)";
-    ctx.fillRect(mx,my,mw,mh);
-    ctx.strokeStyle="#83a4ad";
-    ctx.strokeRect(mx,my,mw,mh);
-    const sx=mw/W, sy=mh/H;
-    walls.forEach(w=>{ctx.fillStyle="#82939a";ctx.fillRect(mx+w.x*sx,my+w.y*sy,Math.max(2,w.width*sx),Math.max(2,w.height*sy));});
-    covers.forEach(c=>{ctx.fillStyle="#b68a56";ctx.fillRect(mx+c.x*sx,my+c.y*sy,Math.max(2,c.width*sx),Math.max(2,c.height*sy));});
-    guards.forEach(g=>{ctx.fillStyle="#ff5c58";ctx.beginPath();ctx.arc(mx+(g.x+g.width/2)*sx,my+(g.y+g.height/2)*sy,3,0,Math.PI*2);ctx.fill();});
-    if(!hasKeycard && keycard){ctx.fillStyle="#43e8ff";ctx.fillRect(mx+keycard.x*sx-2,my+keycard.y*sy-2,4,4);}
-    ctx.fillStyle="#65f0ad";ctx.fillRect(mx+exit.x*sx-2,my+exit.y*sy-2,5,5);
-    ctx.fillStyle="#65baff";ctx.beginPath();ctx.arc(mx+(player.x+11)*sx,my+(player.y+13)*sy,3,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle="#e5edf0";ctx.font="9px Arial";ctx.fillText("MINI MAP",mx+5,my+10);
-    ctx.restore();
-}
-
-function drawVision(g) {
-    const cx = g.x+g.width/2;
-    const cy = g.y+g.height/2;
-    const angle = g.direction===1 ? 0 : Math.PI;
+function drawVision(guard) {
+    const range = 185;
+    const spread = 0.58;
 
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(cx,cy);
-
+    ctx.moveTo(guard.x, guard.y);
     ctx.arc(
-        cx,cy,180,
-        angle-Math.PI/5,
-        angle+Math.PI/5
+        guard.x,
+        guard.y,
+        range,
+        guard.angle - spread,
+        guard.angle + spread
     );
-
     ctx.closePath();
 
     const gradient = ctx.createRadialGradient(
-        cx,cy,5,cx,cy,180
+        guard.x,
+        guard.y,
+        5,
+        guard.x,
+        guard.y,
+        range
     );
 
-    gradient.addColorStop(
-        0,
-        g.alert>0
-        ? "rgba(255,40,40,0.42)"
-        : "rgba(255,90,65,0.28)"
-    );
-
-    gradient.addColorStop(
-        1,
-        "rgba(255,90,65,0.02)"
-    );
+    gradient.addColorStop(0, "rgba(232,177,95,0.22)");
+    gradient.addColorStop(1, "rgba(232,177,95,0.015)");
 
     ctx.fillStyle = gradient;
     ctx.fill();
     ctx.restore();
 }
 
-function drawCameraVision(cam) {
+function drawCharacter(x, y, angle, type, crouching = false) {
+    const isPlayer = type === "player";
+
     ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // Shadow
+    ctx.fillStyle = "#101517";
     ctx.beginPath();
-    ctx.moveTo(cam.x,cam.y);
+    ctx.ellipse(0, 8, 14, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.arc(
-        cam.x,
-        cam.y,
-        cam.range,
-        cam.angle-0.35,
-        cam.angle+0.35
-    );
+    // Legs
+    ctx.fillStyle = isPlayer ? "#344638" : "#39434a";
+    ctx.fillRect(-9, -6, 8, 17);
+    ctx.fillRect(3, -6, 8, 17);
 
+    // Boots
+    ctx.fillStyle = "#171d20";
+    ctx.fillRect(-10, 7, 10, 5);
+    ctx.fillRect(2, 7, 10, 5);
+
+    // Uniform body
+    const body = ctx.createLinearGradient(-10, -10, 10, 10);
+
+    if (isPlayer) {
+        body.addColorStop(0, "#71846d");
+        body.addColorStop(1, "#344b39");
+    } else {
+        body.addColorStop(0, "#899297");
+        body.addColorStop(1, "#39464d");
+    }
+
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.roundRect(-10, -11, 20, 23, 5);
+    ctx.fill();
+
+    ctx.strokeStyle = "#172024";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Shoulders
+    ctx.fillStyle = isPlayer ? "#93a181" : "#b0b7b6";
+    ctx.beginPath();
+    ctx.arc(-9, -6, 4, 0, Math.PI * 2);
+    ctx.arc(9, -6, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = "#b99d7b";
+    ctx.beginPath();
+    ctx.arc(0, -14, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Helmet
+    ctx.fillStyle = isPlayer ? "#42583f" : "#4b565d";
+    ctx.beginPath();
+    ctx.arc(0, -16, 8, Math.PI, Math.PI * 2);
+    ctx.lineTo(8, -14);
+    ctx.lineTo(-8, -14);
     ctx.closePath();
-
-    const grad = ctx.createRadialGradient(
-        cam.x,cam.y,4,
-        cam.x,cam.y,cam.range
-    );
-
-    grad.addColorStop(
-        0,
-        "rgba(245,205,80,0.24)"
-    );
-
-    grad.addColorStop(
-        1,
-        "rgba(245,205,80,0.015)"
-    );
-
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.restore();
-}
-
-function drawCameras() {
-    cameras.forEach(cam => {
-        drawCameraVision(cam);
-
-        ctx.save();
-        ctx.translate(cam.x,cam.y);
-        ctx.rotate(cam.angle);
-
-        ctx.fillStyle = "#d6c16a";
-        ctx.fillRect(-8,-6,16,12);
-
-        ctx.fillStyle = "#28333a";
-        ctx.fillRect(-2,-3,10,6);
-
-        ctx.fillStyle = "#ef5350";
-        ctx.beginPath();
-        ctx.arc(6,0,2,0,Math.PI*2);
-        ctx.fill();
-
-        ctx.restore();
-    });
-}
-
-function drawCharacter(
-    x,y,type,direction,animation=0,crouching=false
-) {
-    const moving = Math.sin(animation*12) *
-        (crouching ? 0.8 : 2);
-
-    ctx.save();
-
-    ctx.fillStyle = "rgba(0,0,0,0.4)";
-    ctx.beginPath();
-
-    ctx.ellipse(
-        x+12,y+26,13,5,
-        0,0,Math.PI*2
-    );
-
     ctx.fill();
 
-    const bodyY = crouching ? y+12 : y+8;
+    // Backpack
+    ctx.fillStyle = isPlayer ? "#52664b" : "#626d70";
+    ctx.fillRect(-7, -3, 14, 9);
 
-    ctx.fillStyle =
-        type==="player" ? "#182d4c" : "#282e32";
+    // Direction marker
+    ctx.fillStyle = "#e4d2ae";
+    ctx.fillRect(-2, -23, 4, 3);
 
-    ctx.fillRect(x+5,y+18+moving,6,9);
-    ctx.fillRect(x+14,y+18-moving,6,9);
-
-    ctx.fillStyle = "#111a20";
-    ctx.fillRect(x+4,y+24+moving,8,4);
-    ctx.fillRect(x+13,y+24-moving,8,4);
-
-    ctx.fillStyle =
-        type==="player" ? "#237edb" : "#a33b3b";
-
-    ctx.fillRect(
-        x+3,
-        bodyY,
-        18,
-        crouching ? 11 : 14
-    );
-
-    ctx.fillStyle =
-        type==="player" ? "#7cc5ff" : "#d27b70";
-
-    ctx.fillRect(x+10,bodyY+2,3,8);
-
-    ctx.fillStyle = "#d7a77f";
-    ctx.beginPath();
-
-    ctx.arc(
-        x+12,
-        crouching ? y+8 : y+6,
-        7,
-        0,
-        Math.PI*2
-    );
-
-    ctx.fill();
-
-    ctx.fillStyle = "#26333c";
-    ctx.fillRect(
-        x+5,
-        crouching ? y+2 : y,
-        14,
-        5
-    );
-
-    if (type==="guard") {
-        ctx.fillStyle = "#d5b45b";
-        ctx.fillRect(x+7,y+1,10,3);
+    if (isPlayer) {
+        ctx.fillStyle = "#d4b16f";
+        ctx.fillRect(9, -3, 10, 4);
+    } else {
+        ctx.fillStyle = "#242e32";
+        ctx.fillRect(9, -3, 12, 5);
     }
 
-    ctx.fillStyle = "#18232a";
-
-    if (direction==="down") {
-        ctx.fillRect(x+8,y+7,2,2);
-        ctx.fillRect(x+14,y+7,2,2);
-    } else if (direction==="left") {
-        ctx.fillRect(x+6,y+6,2,3);
-    } else if (direction==="right") {
-        ctx.fillRect(x+16,y+6,2,3);
-    }
-
-    ctx.restore();
-}
-
-function drawPatrolRoutes() {
-    guards.forEach(g => {
-        if (!g.route || g.route.length<2) return;
-
-        ctx.save();
-
-        ctx.setLineDash([6,7]);
-        ctx.strokeStyle = "rgba(255,190,105,0.22)";
+    if (crouching && isPlayer) {
+        ctx.strokeStyle = "#b7cf91";
         ctx.lineWidth = 2;
-
         ctx.beginPath();
-
-        g.route.forEach((point,index) => {
-            const px = point.x+g.width/2;
-            const py = point.y+g.height/2;
-
-            if (index===0) {
-                ctx.moveTo(px,py);
-            } else {
-                ctx.lineTo(px,py);
-            }
-        });
-
-        ctx.closePath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.setLineDash([]);
+    }
 
-        g.route.forEach((point,index) => {
-            ctx.beginPath();
-
-            ctx.arc(
-                point.x+g.width/2,
-                point.y+g.height/2,
-                4,0,Math.PI*2
-            );
-
-            ctx.fillStyle =
-                index===g.waypoint
-                ? "rgba(255,205,120,0.85)"
-                : "rgba(255,205,120,0.35)";
-
-            ctx.fill();
-        });
-
-        ctx.restore();
-    });
+    ctx.restore();
 }
 
-function drawGuards() {
-    guards.forEach(g => {
-        drawVision(g);
-
-        drawCharacter(
-            g.x,
-            g.y,
-            "guard",
-            g.direction===1 ? "right" : "left",
-            g.animation
-        );
-
-        if (g.alert>0) {
-            ctx.fillStyle = "#ff6b61";
-            ctx.font = "bold 16px Arial";
-            ctx.fillText("!",g.x+8,g.y-7);
-        }
-    });
+function drawGuard(guard) {
+    drawVision(guard);
+    drawCharacter(guard.x, guard.y, guard.angle, "guard");
 }
 
-function drawGame() {
-    drawFloor();
-    drawLights();
-    drawWalls();
-    drawExit();
-    drawKeycard();
-    drawLasers();
-    drawCameras();
-    drawPatrolRoutes();
-    drawGuards();
-
+function drawPlayer() {
     drawCharacter(
         player.x,
         player.y,
+        player.angle,
         "player",
-        player.direction,
-        player.animation,
         player.crouching
     );
-
-    if (player.crouching) {
-        ctx.fillStyle = "#8ce8ff";
-        ctx.font = "bold 10px Arial";
-        ctx.fillText("CROUCH",player.x-8,player.y-5);
-    } else if (player.running) {
-        ctx.fillStyle = "#ffc36b";
-        ctx.font = "bold 10px Arial";
-        ctx.fillText("RUN",player.x+2,player.y-5);
-    }
-    drawMiniMap();
-    drawDetectionBar();
 }
 
-function drawDetectionBar() {
-    ctx.save();
-    ctx.fillStyle="rgba(0,0,0,0.65)";
-    ctx.fillRect(12,12,150,18);
-    ctx.fillStyle=detectionMeter>65 ? "#ff4d58" : detectionMeter>30 ? "#f3c45b" : "#58d6a0";
-    ctx.fillRect(14,14,146*Math.max(0,Math.min(100,detectionMeter))/100,14);
-    ctx.strokeStyle="#d5e2e5";
-    ctx.strokeRect(12,12,150,18);
-    ctx.fillStyle="#ffffff";
-    ctx.font="bold 9px Arial";
-    ctx.fillText("GUARD ALERT",18,25);
-    ctx.restore();
+function drawMessage() {
+    if (messageTime <= 0) return;
+
+    ctx.fillStyle = "#101a20e8";
+    ctx.fillRect(230, 20, 440, 38);
+
+    ctx.strokeStyle = "#d0a15d";
+    ctx.strokeRect(230, 20, 440, 38);
+
+    ctx.fillStyle = "#f1cc8c";
+    ctx.font = "bold 12px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(message, 450, 44);
 }
 
-// COLLISION AND DETECTION
+function drawPause() {
+    if (gameState !== "paused") return;
 
-function collide(a,b) {
-    return (
-        a.x < b.x+b.width &&
-        a.x+a.width > b.x &&
-        a.y < b.y+b.height &&
-        a.y+a.height > b.y
-    );
+    ctx.fillStyle = "#081019cc";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    ctx.fillStyle = "#e5bd7d";
+    ctx.textAlign = "center";
+    ctx.font = "bold 34px Arial";
+    ctx.fillText("MISSION PAUSED", WIDTH / 2, HEIGHT / 2);
+
+    ctx.font = "14px Arial";
+    ctx.fillText("PRESS P TO RESUME", WIDTH / 2, HEIGHT / 2 + 32);
 }
 
-function blocked(object) {
-    return [...walls,...covers].some(w => collide(object,w));
+function draw() {
+    drawFloor();
+
+    for (const cover of covers) drawCover(cover);
+    for (const wall of walls) drawWall(wall);
+
+    drawMovingWall();
+    drawExit();
+
+    for (const guard of guards) drawGuard(guard);
+
+    if (player) drawPlayer();
+
+    drawMessage();
+    drawPause();
 }
 
-function pointBlocked(x,y) {
-    return [...walls,...covers].some(w =>
-        x>=w.x &&
-        x<=w.x+w.width &&
-        y>=w.y &&
-        y<=w.y+w.height
-    );
-}
-
-function lineBlocked(x1,y1,x2,y2) {
-    const distance = Math.hypot(x2-x1,y2-y1);
-    const steps = Math.max(1,Math.ceil(distance/8));
-
-    for (let i=1;i<steps;i++) {
-        const t = i/steps;
-
-        if (pointBlocked(
-            x1+(x2-x1)*t,
-            y1+(y2-y1)*t
-        )) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-function seesTarget(
-    sourceX,sourceY,angle,range,halfAngle,targetX,targetY
-) {
-    const dx = targetX-sourceX;
-    const dy = targetY-sourceY;
-    const distance = Math.hypot(dx,dy);
-
-    if (distance>range || distance===0) return false;
-
-    let diff = Math.atan2(dy,dx)-angle;
-
-    while (diff>Math.PI) diff-=Math.PI*2;
-    while (diff<-Math.PI) diff+=Math.PI*2;
-
-    if (Math.abs(diff)>halfAngle) return false;
-
-    return !lineBlocked(
-        sourceX,sourceY,targetX,targetY
-    );
-}
-
-function seesPlayer(g) {
-    const gx = g.x+12;
-    const gy = g.y+14;
-
-    const px = player.x+11;
-    const py = player.y+13;
-
-    const range = player.crouching
-        ? 95
-        : (player.running ? 220 : 180);
-
-    const halfAngle = player.crouching
-        ? Math.PI/7
-        : Math.PI/5;
-
-    const facing = g.direction===1 ? 0 : Math.PI;
-
-    return seesTarget(
-        gx,gy,facing,range,halfAngle,px,py
-    );
-}
-
-function cameraSeesPlayer(cam) {
-    return seesTarget(
-        cam.x,
-        cam.y,
-        cam.angle,
-        cam.range,
-        0.35,
-        player.x+11,
-        player.y+13
-    );
-}
-
-function updateLasers(dt) {
-    lasers.forEach(laser => {
-        laser.phase += dt;
-        const cycle=(laser.phase+laser.offset)%laser.period;
-        laser.active = cycle < laser.period*0.62;
-    });
-}
-
-function playerTouchesLaser(laser) {
-    if(!laser.active) return false;
-    const px=player.x+player.width/2, py=player.y+player.height/2;
-    const dx=laser.x2-laser.x1, dy=laser.y2-laser.y1;
-    const length2=dx*dx+dy*dy;
-    const t=Math.max(0,Math.min(1,((px-laser.x1)*dx+(py-laser.y1)*dy)/length2));
-    const nearestX=laser.x1+t*dx, nearestY=laser.y1+t*dy;
-    return Math.hypot(px-nearestX,py-nearestY)<10;
-}
-
-function checkKeycard() {
-    if(!hasKeycard && keycard && collide(player,keycard)) {
-        hasKeycard=true;
-        score+=50;
-        message.textContent="KEYCARD ACQUIRED! The exit is now unlocked.";
-        playTone(820,0.12);
-        updateHUD();
-    }
-}
-
-// MOVEMENT
-
-function movePlayer(dt) {
-    let dx=0;
-    let dy=0;
-
-    if (keys.arrowup || keys.w) dy--;
-    if (keys.arrowdown || keys.s) dy++;
-    if (keys.arrowleft || keys.a) dx--;
-    if (keys.arrowright || keys.d) dx++;
-
-    if (dx && dy) {
-        dx/=Math.sqrt(2);
-        dy/=Math.sqrt(2);
-    }
-
-    player.crouching = !!(keys.c || keys.control);
-    player.running = !!(keys.shift && !player.crouching);
-
-    const speed = player.crouching
-        ? 85
-        : (player.running ? 265 : player.speed);
-
-    if (dx || dy) {
-        player.animation+=dt;
-
-        if (Math.abs(dx)>Math.abs(dy)) {
-            player.direction=dx>0 ? "right" : "left";
-        } else {
-            player.direction=dy>0 ? "down" : "up";
-        }
-    }
-
-    const oldX=player.x;
-
-    player.x+=dx*speed*dt;
-    player.x=Math.max(5,Math.min(W-28,player.x));
-
-    if (blocked(player)) player.x=oldX;
-
-    const oldY=player.y;
-
-    player.y+=dy*speed*dt;
-    player.y=Math.max(5,Math.min(H-32,player.y));
-
-    if (blocked(player)) player.y=oldY;
-}
-
-function moveGuards(dt) {
-    guards.forEach(g => {
-        g.animation+=dt;
-
-        if (g.pause>0) {
-            g.pause=Math.max(0,g.pause-dt);
-            return;
-        }
-
-        const target=g.route[g.waypoint];
-
-        const dx=target.x-g.x;
-        const dy=target.y-g.y;
-        const distance=Math.hypot(dx,dy);
-
-        if (distance<2) {
-            g.x=target.x;
-            g.y=target.y;
-
-            g.pause=target.pause || 0.6;
-
-            g.waypoint=
-                (g.waypoint+1)%g.route.length;
-
-            return;
-        }
-
-        const step=Math.min(distance,g.speed*dt);
-
-        g.x+=(dx/distance)*step;
-        g.y+=(dy/distance)*step;
-
-        if (Math.abs(dx)>Math.abs(dy)) {
-            g.direction=dx>=0 ? 1 : -1;
-        }
-    });
-}
-
-function moveCameras(dt) {
-    cameras.forEach(cam => {
-        cam.phase+=dt*cam.speed;
-
-        cam.angle=cam.baseAngle+
-            Math.sin(cam.phase)*cam.sweep;
-    });
-}
-
-// HUD AND GAME FLOW
-
-function updateHUD() {
-    levelText.textContent=level;
-    scoreText.textContent=score;
-    timerText.textContent=time;
-    if(statusText && running && detectionMeter>65) statusText.textContent="HIGH ALERT";
-}
-
-function startTimer() {
-    clearInterval(timerInterval);
-
-    timerInterval=setInterval(() => {
-        if (!running || paused) return;
-
-        time--;
-        timerText.textContent=time;
-
-        if (time<=0) {
-            finishGame(false,"MISSION TIME EXPIRED!");
-        }
-    },1000);
-}
-
-function stopGame() {
-    running=false;
-    paused=false;
-
-    clearInterval(timerInterval);
-
-    if (animationId!==null) {
-        cancelAnimationFrame(animationId);
-        animationId=null;
-    }
-
-    Object.keys(keys).forEach(k => keys[k]=false);
-}
-
-function showOverlay(title,text,buttonText) {
-    overlayTitle.textContent=title;
-    overlayText.textContent=text;
-    overlayBtn.textContent=buttonText;
-
-    overlay.classList.remove("hidden");
-}
-
-function finishGame(won,reason) {
-    if (!running) return;
-
-    stopGame();
-
-    gameOver=!won;
-    gameWon=won;
-
-    pauseBtn.disabled=true;
-    startBtn.disabled=true;
-
-    if (won) {
-        score+=time*5;
-
-        message.textContent=
-            "All five levels completed successfully!";
-
-        statusText.textContent="COMPLETED";
-        missionStatus.textContent="WON";
-
-        const rank = score>=900 ? "S" : score>=700 ? "A" : score>=500 ? "B" : "C";
-        showOverlay(
-            "MISSION COMPLETE",
-            "FINAL SCORE: "+score+" | RANK: "+rank+" | DETECTIONS: "+totalDetections+". You completed all five levels.",
-            "PLAY AGAIN"
-        );
-
-        playTone(660,0.18);
-
-        setTimeout(() => {
-            playTone(880,0.22);
-        },120);
-
-    } else {
-        message.textContent=reason;
-
-        statusText.textContent="DETECTED";
-        missionStatus.textContent="FAILED";
-
-        showOverlay(
-            "MISSION FAILED",
-            reason+" Score: "+score+" | Detection events: "+totalDetections+". Study the repeating patrol pattern and try again.",
-            "TRY AGAIN"
-        );
-
-        playTone(150,0.35,"sawtooth");
-    }
-
-    updateHUD();
-}
-
-function nextLevel() {
-    score+=100;
-
-    if (level<LEVELS.length) {
-        level++;
-
-        setupLevel();
-
-        message.textContent=
-            "LEVEL "+(level-1)+
-            " COMPLETE! LEVEL "+level+" STARTED.";
-
-        statusText.textContent="ACTIVE";
-        missionStatus.textContent="PLAYING";
-
-        playTone(520,0.12);
-
-    } else {
-        finishGame(true,"");
-    }
-}
-
-function checkExit() {
-    if (collide(player,exit)) {
-        if(hasKeycard) nextLevel();
-        else message.textContent="EXIT LOCKED: collect the cyan keycard first.";
-    }
-}
-
-// MAIN GAME LOOP
-
-function update(now) {
-    if (!running || paused) return;
-
-    const dt=Math.min((now-lastTime)/1000,0.04);
-
-    lastTime=now;
-
-    movePlayer(dt);
-    moveGuards(dt);
-    moveCameras(dt);
-    guards.forEach(g => g.alert=Math.max(0,g.alert-dt));
-    updateLasers(dt);
-    checkKeycard();
-
-    if (guards.some(g => collide(player,g))) {
-        totalDetections++;
-        finishGame(false,"You were caught by a guard!");
-        return;
-    }
-
-    const spottedByGuard=guards.find(g => seesPlayer(g));
-    const spottedByCamera=cameras.some(cam => cameraSeesPlayer(cam));
-    const laserHit=lasers.some(playerTouchesLaser);
-
-    if(spottedByGuard || spottedByCamera || laserHit) {
-        detectionMeter=Math.min(100,detectionMeter+dt*(laserHit?95:spottedByCamera?48:38));
-        if(spottedByGuard) spottedByGuard.alert=1;
-        if(detectionMeter>=100) {
-            totalDetections++;
-            finishGame(false,laserHit ? "You crossed an active laser barrier!" : spottedByCamera ? "A security camera fully identified you!" : "A guard fully identified you!");
-            return;
-        }
-    } else {
-        detectionMeter=Math.max(0,detectionMeter-dt*22);
-    }
-
-    statusText.textContent = detectionMeter>65 ? "ALERT" : detectionMeter>30 ? "SUSPICIOUS" : "ACTIVE";
-
-    drawGame();
-    checkExit();
-
-    if (running && !paused) {
-        animationId=requestAnimationFrame(update);
-    }
-}
-
-// START, PAUSE AND RESET
-
-function startGame() {
-    if (running || paused) return;
-
-    running=true;
-    paused=false;
-
-    statusText.textContent="ACTIVE";
-    missionStatus.textContent="PLAYING";
-
-    message.textContent=
-        "Read the repeating guard routes. Wait for a patrol gap, use cover, and choose your moment to move.";
-
-    overlay.classList.add("hidden");
-
-    startBtn.disabled=true;
-    pauseBtn.disabled=false;
-    pauseBtn.textContent="PAUSE";
-
-    lastTime=performance.now();
-
-    startTimer();
-
-    animationId=requestAnimationFrame(update);
-
-    playTone(520,0.08);
-}
-
-function pauseGame() {
-    if (!running) return;
-
-    paused=!paused;
-
-    if (paused) {
-        if (animationId!==null) {
-            cancelAnimationFrame(animationId);
-        }
-
-        animationId=null;
-
-        Object.keys(keys).forEach(k => keys[k]=false);
-
-        pauseBtn.textContent="RESUME";
-        statusText.textContent="PAUSED";
-        missionStatus.textContent="PAUSED";
-
-        showOverlay(
-            "MISSION PAUSED",
-            "Your timer is paused. Press RESUME when ready.",
-            "RESUME"
-        );
-
-    } else {
-        overlay.classList.add("hidden");
-
-        pauseBtn.textContent="PAUSE";
-        statusText.textContent="ACTIVE";
-        missionStatus.textContent="PLAYING";
-
-        lastTime=performance.now();
-
-        animationId=requestAnimationFrame(update);
-    }
-}
-
-function resetGame() {
-    stopGame();
-
-    level=1;
-    score=0;
-    time=LEVELS[0].time;
-
-    gameOver=false;
-    gameWon=false;
-    totalDetections=0;
-
-    setupLevel();
-
-    statusText.textContent="READY";
-    missionStatus.textContent="READY";
-
-    message.textContent=
-        "Press START GAME when you are ready.";
-
-    showOverlay(
-        "GUARD PATTERN",
-        "CORE MECHANIC: study each repeating guard route and pause point. Use cover, avoid timed laser barriers, collect the cyan keycard, then reach the unlocked exit. The mini-map tracks guards, keycard and exit.",
-        "START MISSION"
-    );
-
-    startBtn.disabled=false;
-    pauseBtn.disabled=true;
-    pauseBtn.textContent="PAUSE";
-}
-
-function resetIfFinished() {
-    if (gameOver || gameWon) {
-        resetGame();
-    }
-}
-
-function toggleSound() {
-    soundOn=!soundOn;
-
-    soundBtn.textContent=soundOn
-        ? "SOUND: ON"
-        : "SOUND: OFF";
-
-    if (soundOn) playTone(600,0.08);
-}
-
-// KEYBOARD CONTROLS
-
-document.addEventListener("keydown",event => {
-    const key=event.key.toLowerCase();
-
-    if (key.startsWith("arrow") || key===" ") {
+// ---------------- INPUT AND GAME LOOP ----------------
+
+window.addEventListener("keydown", event => {
+    const key = event.key.toLowerCase();
+
+    if ([
+        "arrowup", "arrowdown",
+        "arrowleft", "arrowright", " "
+    ].includes(key)) {
         event.preventDefault();
     }
 
-    if (key==="p" && !event.repeat) {
-        pauseGame();
-        return;
+    keys[key] = true;
+
+    if (key === "p") {
+        if (gameState === "playing") {
+            gameState = "paused";
+        } else if (gameState === "paused") {
+            gameState = "playing";
+            lastTime = performance.now();
+        }
     }
-
-    if (key===" " && !event.repeat) {
-        if (running) pauseGame();
-        return;
-    }
-
-    keys[key]=true;
 });
 
-document.addEventListener("keyup",event => {
-    keys[event.key.toLowerCase()]=false;
+window.addEventListener("keyup", event => {
+    keys[event.key.toLowerCase()] = false;
 });
 
-window.addEventListener("blur",() => {
-    Object.keys(keys).forEach(k => keys[k]=false);
+window.addEventListener("blur", () => {
+    for (const key in keys) keys[key] = false;
 });
 
-// BUTTON EVENTS - FIXED
+startButton.addEventListener("click", startGame);
 
-startBtn.addEventListener("click",() => {
-    console.log("START BUTTON CLICKED");
-
-    resetIfFinished();
+restartButton.addEventListener("click", () => {
+    resetGame();
     startGame();
 });
 
-pauseBtn.addEventListener("click",pauseGame);
+function gameLoop(time) {
+    const dt = Math.min((time - lastTime) / 1000 || 0, 0.04);
+    lastTime = time;
 
-soundBtn.addEventListener("click",toggleSound);
+    update(dt);
+    draw();
 
-restartBtn.addEventListener("click",resetGame);
-
-overlayBtn.addEventListener("click",() => {
-    if (paused && running) {
-        pauseGame();
-        return;
-    }
-
-    if (gameOver || gameWon) {
-        resetGame();
-    }
-
-    startGame();
-});
-
-// INITIALIZE GAME WITHOUT STARTING IT
+    requestAnimationFrame(gameLoop);
+}
 
 resetGame();
+requestAnimationFrame(time => {
+    lastTime = time;
+    gameLoop(time);
+});
+
+
+        
+   
