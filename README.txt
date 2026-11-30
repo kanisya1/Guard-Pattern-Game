@@ -1,30 +1,87 @@
-G0329 - SHADOW OPS VERSION 4.0
+# G0329 – GUARD PATTERN
+### 2D Stealth Strategy Game
 
-FILES
-- index.html
-- style.css
-- game.js
+## About the Game
+G0329 – Guard Pattern is a browser-based 2D stealth game. The main gameplay mechanic is observing security guard patrol patterns and choosing the right moment to move without being detected.
 
-RUN
-1. Extract this folder.
-2. Open the folder in Visual Studio Code.
-3. Open index.html in your browser, or use the VS Code Live Server extension.
-4. Press START MISSION on the opening screen.
+The player must carefully plan movements, avoid guard vision, overcome obstacles, and reach the extraction point.
 
-CONTROLS
-W A S D / Arrow Keys : Move
-Shift                 : Run
-C                     : Crouch
-P / Space             : Pause or resume
+## Game Details
+- Game ID: G0329
+- Game Title: Guard Pattern
+- Genre: Stealth / Strategy
+- Difficulty: Easy
+- Platform: Web Browser
+- Game Type: 2D
+- Rendering: HTML5 Canvas
 
-VERSION 4.0 FEATURES
-- Guard Pattern remains the core mechanic: repeating patrol routes, turning points and pause points.
-- Timed laser barriers.
-- Gradual guard/camera alert meter.
-- Keycard collection and locked exits.
-- Mini-map for player, guards, keycard and exit.
-- Final score and mission rank.
-- Five levels, cameras, cover, sound, pause, restart and start overlay.
+## Core Gameplay Mechanic
+**Guard Pattern Observation**
 
-NOTE
-The source code is provided for local browser use. It has been syntax-checked with Node.js, but has not been play-tested in your specific browser/device.
+Players must:
+- Observe security guard patrol movements.
+- Study guard directions and vision areas.
+- Find safe opportunities to move.
+- Avoid guard detection.
+- Reach the exit to complete missions.
+
+## Game Levels
+
+### Level 1 – Training Mission
+- Introduces guard patrol patterns.
+- Provides a low-hazard environment.
+- Teaches observation and movement timing.
+- Helps players understand the stealth mechanic.
+
+### Level 2 – Advanced Mission
+- Includes two security guards.
+- Introduces shifting stage geometry.
+- Includes a countdown challenge.
+- Requires better movement planning.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W / ↑ | Move Up |
+| S / ↓ | Move Down |
+| A / ← | Move Left |
+| D / → | Move Right |
+| C | Crouch |
+| P | Pause |
+
+## Main Features
+- Realistic industrial-style 2D environment.
+- Guard patrol system.
+- Guard vision detection.
+- Player movement and crouching.
+- Collision detection.
+- Score tracking.
+- Timer system.
+- Pause and restart.
+- Mission completion and failure states.
+
+## Technologies Used
+- HTML5
+- CSS3
+- JavaScript
+- HTML5 Canvas
+
+## Project Files
+- `index.html` – Game structure.
+- `style.css` – Game design and visual appearance.
+- `game.js` – Gameplay mechanics and game logic.
+- `README.txt` – Project documentation.
+
+## How to Run
+1. Download or open the project folder.
+2. Open `index.html` in Google Chrome or another modern browser.
+3. Click START MISSION.
+4. Observe guard patrol patterns.
+5. Move carefully and avoid detection.
+6. Reach the exit to complete the mission.
+
+## Project Title
+**G0329 – GUARD PATTERN**
+
+A 2D stealth strategy game focused on guard observation, timing, and strategic movement.
